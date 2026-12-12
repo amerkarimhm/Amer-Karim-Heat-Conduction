@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amer Karim — Heat Conduction</title>
+<style>
+:root{--ink:#13212c;--muted:#5b7085;--line:#d8e1e8;--bg:#f5f8fa;--accent:#0b6f9c;--warn:#a3231b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+header{background:var(--ink);color:#fff;padding:18px 20px}
+header h1{margin:0;font-size:1.25rem}
+header p{margin:4px 0 0;color:#b9cddc;font-size:.9rem}
+main{max-width:920px;margin:0 auto;padding:18px}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+label{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+input,select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfdfe;direction:ltr;text-align:left}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.hint{color:var(--muted);font-size:.82rem;margin:6px 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 18px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right}
+td.num{font-family:ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left}
+.err{color:var(--warn);font-weight:600}
+.big{direction:rtl;text-align:center;background:#f0f7fb;border-radius:8px;padding:10px;margin-top:10px;font-size:1rem}
+.big .ltr{display:inline-block;direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace}
+footer{color:var(--muted);font-size:.82rem;text-align:center;padding:8px 0 24px}
+</style>
+<header>
+  <h1>Amer Karim — Heat Conduction</h1>
+  <p>الحرارة اللي بتعدي في لوح أو حيطة من طبقات، وقيمة U، والطاقة في الزمن، وتوفير العزل</p>
+</header>
+<main>
+<section>
+  <h2>1) لوح واحد</h2>
+  <div class="grid">
+    <div><label for="k">معامل التوصيل k (W/m·K)</label><input id="k" value="0.5"></div>
+    <div><label for="area">المساحة (m²)</label><input id="area" value="2"></div>
+    <div><label for="dT">فرق الحرارة (K)</label><input id="dT" value="20"></div>
+    <div><label for="L">السُمك (m)</label><input id="L" value="0.1"></div>
+  </div>
+  <p class="hint">قانون فورييه: المعدل = k A ΔT ÷ L.</p>
+  <p style="margin-top:12px"><button onclick="runSlab()">احسب</button></p>
+  <div id="sout"></div>
+</section>
+
+<section>
+  <h2>2) حيطة من طبقات</h2>
+  <p><label for="layers">كل سطر: السُمك (m) ثم فاصلة ثم معامل التوصيل</label>
+    <textarea id="layers">0.2, 0.6
+0.1, 0.04</textarea></p>
+  <div class="grid">
+    <div><label for="a2">المساحة (m²)</label><input id="a2" value="10"></div>
+    <div><label for="dT2">فرق الحرارة (K)</label><input id="dT2" value="15"></div>
+  </div>
+  <p style="margin-top:12px"><button onclick="runWall()">احسب</button></p>
+  <div id="wout"></div>
+</section>
+
+<section>
+  <h2>3) قيمة U والطاقة</h2>
+  <div class="grid">
+    <div><label for="secs">الزمن (ثانية)</label><input id="secs" value="3600"></div>
+  </div>
+  <p class="hint">قيمة U هي الحرارة اللي بتعدي متر مربع واحد لكل كلفن، من نفس الطبقات اللي فوق.</p>
+  <p style="margin-top:12px"><button onclick="runU()">احسب U والطاقة</button></p>
+  <div id="uout"></div>
+</section>
+
+<section>
+  <h2>4) لو حطينا طبقة عزل زيادة</h2>
+  <div class="grid">
+    <div><label for="ek">معامل التوصيل للعزل</label><input id="ek" value="0.04"></div>
+    <div><label for="eL">سُمك العزل (m)</label><input id="eL" value="0.1"></div>
+  </div>
+  <p style="margin-top:12px"><button onclick="runExtra()">احسب</button></p>
+  <div id="eout"></div>
+</section>
+<footer>Amer Karim · توصيل الحرارة · كل رقم من lib.js نفسه اللي الاختبارات بتشتغل عليه</footer>
+</main>
+<script src="lib.js"></script>
+<script>
+function num(id){return Number(document.getElementById(id).value);}
+function fail(id,e){document.getElementById(id).innerHTML='<p class="err">'+e.message+'</p>';}
+function row(t,v){return '<tr><th>'+t+'</th><td class="num">'+v+'</td></tr>';}
+function f(v){return Number(v).toFixed(4);}
+function layers(){
+  return document.getElementById('layers').value.trim().split('\n').filter(function(l){return l.trim();}).map(function(l){
+    var p=l.split(',');
+    return {thickness:Number(p[0]), conductivity:Number(p[1])};
+  });
+}
+
+function runSlab(){
+  try{
+    var r=HeatConduction.rate(num('k'),num('area'),num('dT'),num('L'));
+    var R=HeatConduction.thermalResistance(num('L'),num('k'),num('area'));
+    document.getElementById('sout').innerHTML='<table>'+
+      row('المقاومة الحرارية (K/W)',f(R))+
+      row('المعدل (W)',f(r))+'</table>';
+  }catch(e){fail('sout',e);}
+}
+
+function runWall(){
+  try{
+    var w=HeatConduction.throughLayers(layers(),num('a2'),num('dT2'));
+    var rows=w.layers.map(function(l,i){
+      return '<tr><td class="num">'+(i+1)+'</td><td class="num">'+f(l.thickness)+'</td><td class="num">'+f(l.conductivity)+
+        '</td><td class="num">'+f(l.resistance)+'</td><td class="num">'+f(l.drop)+'</td></tr>';
+    }).join('');
+    document.getElementById('wout').innerHTML='<table><tr><th>#</th><th>السُمك</th><th>k</th><th>المقاومة</th><th>فرق الحرارة عليه</th></tr>'+
+      rows+'</table><div class="big">المعدل الكلي = <span class="ltr">'+f(w.rate)+' W</span></div>';
+  }catch(e){fail('wout',e);}
+}
+
+function runU(){
+  try{
+    var U=HeatConduction.uValue(layers());
+    var w=HeatConduction.throughLayers(layers(),num('a2'),num('dT2'));
+    var e=HeatConduction.energy(w.rate,num('secs'));
+    document.getElementById('uout').innerHTML='<table>'+
+      row('قيمة U (W/m²K)',f(U))+
+      row('الطاقة في الزمن (J)',e.toFixed(0))+'</table>';
+  }catch(e){fail('uout',e);}
+}
+
+function runExtra(){
+  try{
+    var s=HeatConduction.withExtraLayer(layers(),{thickness:num('eL'),conductivity:num('ek')},num('a2'),num('dT2'));
+    document.getElementById('eout').innerHTML='<table>'+
+      row('قبل العزل (W)',f(s.before))+
+      row('بعد العزل (W)',f(s.after))+
+      row('الموفّر (W)',f(s.saved))+
+      row('نسبة التوفير (%)',(s.fractionSaved*100).toFixed(2))+'</table>';
+  }catch(e){fail('eout',e);}
+}
+</script>
+</html>
